@@ -1,5 +1,78 @@
 ---
-import Home from "../components/Home.astro";
+import Layout from "../components/Layout.astro";
+import { github, shortcuts, tools } from "../hub";
 ---
 
-<Home lang="pt" />
+<Layout title="hub">
+  <main class="wrap">
+    <input
+      id="filter"
+      class="filter mono"
+      type="search"
+      placeholder="filtrar  ( / )"
+      aria-label="Filtrar ferramentas"
+      autocomplete="off"
+      spellcheck="false"
+    />
+
+    <section aria-labelledby="t-tools">
+      <h2 id="t-tools" class="label mono">ferramentas</h2>
+      <ul class="grid">
+        {tools.map((t) => (
+          <li class="card" data-search={`${t.name} ${t.tag} ${t.text}`.toLowerCase()}>
+            <div class="card-head">
+              <h3>{t.url ? <a href={t.url} rel="noopener">{t.name}</a> : t.name}</h3>
+              <span class="tag mono">{t.tag}</span>
+            </div>
+            <p>{t.text}</p>
+            <p class="links mono">
+              {t.url && <a href={t.url} rel="noopener">abrir</a>}
+              {t.repo && <a href={`${github}/${t.repo}`} rel="noopener">repo</a>}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section aria-labelledby="t-short">
+      <h2 id="t-short" class="label mono">atalhos</h2>
+      <ul class="chips">
+        {shortcuts.map((s) => (
+          <li data-search={s.name.toLowerCase()}>
+            <a class="chip mono" href={s.url} rel="noopener">{s.name}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const input = document.querySelector<HTMLInputElement>("#filter")!;
+    const items = [...document.querySelectorAll<HTMLElement>("[data-search]")];
+
+    const visible = () => items.filter((el) => !el.hidden);
+
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      for (const el of items) el.hidden = q !== "" && !el.dataset.search!.includes(q);
+    });
+
+    // Enter opens the first match: its app if it has one, otherwise its first link.
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        input.value = "";
+        input.dispatchEvent(new Event("input"));
+      }
+      if (e.key !== "Enter") return;
+      const link = visible()[0]?.querySelector<HTMLAnchorElement>("a");
+      if (link) window.location.href = link.href;
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && document.activeElement !== input) {
+        e.preventDefault();
+        input.focus();
+      }
+    });
+  </script>
+</Layout>

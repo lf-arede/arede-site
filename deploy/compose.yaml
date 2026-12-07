@@ -1,0 +1,31 @@
+# Production stack for arede.cloud, deployed by Coolify on the shared VPS (lf-arede/infra). No variables.
+# No `networks:`: Coolify puts every service on this app's own network, shared only with its Traefik.
+# The hub is private: only `tailscale serve` on the VPS reaches it (lf-arede/infra, bootstrap.sh); arede.cloud redirects there.
+
+services:
+  # Unique service name: Traefik sees every app's network, so a name it resolves must not collide.
+  hub-web:
+    build:
+      context: ..
+    restart: unless-stopped
+    # Ceiling, not a reservation: a runaway process stops here instead of starving every project on the VPS.
+    mem_limit: 64m
+    # Loopback only, for `tailscale serve` on the VPS. The app itself has no Traefik route.
+    ports:
+      - "127.0.0.1:3226:80"
+    # arede.cloud and www only redirect to the tailnet address. Both routers use noop@internal, so Traefik answers the
+    # redirect itself and never forwards a request to this container. Never point them at the app's service.
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.hub-http.rule=Host(`arede.cloud`) || Host(`www.arede.cloud`)
+      - traefik.http.routers.hub-http.entrypoints=http
+      - traefik.http.routers.hub-http.middlewares=https-redirect@file
+      - traefik.http.routers.hub-http.service=noop@internal
+      - traefik.http.routers.hub.rule=Host(`arede.cloud`) || Host(`www.arede.cloud`)
+      - traefik.http.routers.hub.entrypoints=https
+      - traefik.http.routers.hub.tls.certresolver=letsencrypt
+      - traefik.http.routers.hub.middlewares=security-headers@file,hub-to-tailnet
+      - traefik.http.routers.hub.service=noop@internal
+      # Temporary (302), so browsers do not cache it if the tailnet address changes.
+      - traefik.http.middlewares.hub-to-tailnet.redirectregex.regex=.*
+      - traefik.http.middlewares.hub-to-tailnet.redirectregex.replacement=https://cfo-vps.tailf072d.ts.net:8449/
